@@ -7,6 +7,24 @@ export interface AuthResult {
   error: string | null;
 }
 
+function getAuthRedirectUrl(): string | undefined {
+  const configuredSiteUrl = (
+    import.meta.env.VITE_PUBLIC_SITE_URL as string | undefined
+  )?.trim();
+  if (configuredSiteUrl && configuredSiteUrl.startsWith('http')) {
+    return configuredSiteUrl;
+  }
+  return typeof window !== 'undefined' ? window.location.origin : undefined;
+}
+
+function formatAuthError(message?: string | null): string | null {
+  if (!message) return null;
+  if (message.toLowerCase().includes('rate limit')) {
+    return 'Email rate limit exceeded. Please wait a few minutes before requesting another email.';
+  }
+  return message;
+}
+
 export async function signUpWithEmail(
   email: string,
   password: string,
@@ -21,6 +39,7 @@ export async function signUpWithEmail(
     email: email.trim(),
     password,
     options: {
+      emailRedirectTo: getAuthRedirectUrl(),
       data: fullName ? { full_name: fullName.trim() } : undefined,
     },
   });
@@ -28,7 +47,7 @@ export async function signUpWithEmail(
   return {
     user: data.user,
     session: data.session,
-    error: error?.message ?? null,
+    error: formatAuthError(error?.message),
   };
 }
 
@@ -63,9 +82,9 @@ export async function resetPassword(email: string): Promise<{ error: string | nu
     return { error: 'Supabase is not configured.' };
   }
   const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-    redirectTo: typeof window !== 'undefined' ? window.location.origin : undefined,
+    redirectTo: getAuthRedirectUrl(),
   });
-  return { error: error?.message ?? null };
+  return { error: formatAuthError(error?.message) };
 }
 
 export async function updateUserPassword(
