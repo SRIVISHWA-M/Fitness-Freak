@@ -1,5 +1,5 @@
 import React from 'react';
-import { BarChart3, Dumbbell, Home, User } from 'lucide-react';
+import { BarChart3, Dumbbell, Home, User, Users } from 'lucide-react';
 import { NavTab } from '../types/workout';
 
 interface BottomNavProps {
@@ -10,6 +10,7 @@ interface BottomNavProps {
 const ITEMS: { id: NavTab; label: string; Icon: React.FC<{ size?: number }> }[] = [
   { id: 'home', label: 'Home', Icon: Home },
   { id: 'workouts', label: 'Workouts', Icon: Dumbbell },
+  { id: 'social', label: 'Social', Icon: Users },
   { id: 'progress', label: 'Progress', Icon: BarChart3 },
   { id: 'profile', label: 'Profile', Icon: User },
 ];
@@ -23,6 +24,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelect }) => 
           <button
             key={id}
             type="button"
+            data-tour={`nav-${id}`}
             onClick={() => onSelect(id)}
             className={`bottom-nav-item ${isActive ? 'active' : ''}`}
             aria-current={isActive ? 'page' : undefined}

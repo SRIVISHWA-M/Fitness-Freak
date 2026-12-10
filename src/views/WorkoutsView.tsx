@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Coffee, Pencil, Play, Plus } from 'lucide-react';
+import { Coffee, Dumbbell, Pencil, Play, Plus } from 'lucide-react';
 import { ExerciseCard } from '../components/ExerciseCard';
 import { DayOfWeek, DayWorkoutPlan, Exercise } from '../types/workout';
 import { getTotalSetsInRoutine } from '../utils/stats';
@@ -193,8 +193,31 @@ export const WorkoutsView: React.FC<WorkoutsViewProps> = ({
       {/* Exercises for Selected Day */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {activePlan.exercises.length === 0 ? (
-          <div className="card" style={{ textAlign: 'center', padding: 28, color: 'var(--text-secondary)' }}>
-            No exercises scheduled for {activePlan.dayLabel}. Tap &ldquo;Add Exercise&rdquo; to build this day&apos;s plan.
+          <div
+            className="card"
+            style={{
+              textAlign: 'center',
+              padding: '28px 18px',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: 10,
+            }}
+          >
+            <Dumbbell size={28} color="#22c55e" />
+            <div style={{ fontSize: 16, fontWeight: 700 }}>No Exercises Yet</div>
+            <div style={{ fontSize: 13, color: 'var(--text-secondary)', maxWidth: 280 }}>
+              Start building your exercise library by adding your first exercise.
+            </div>
+            <button
+              type="button"
+              className="btn-primary"
+              style={{ marginTop: 6, maxWidth: 220, minHeight: 44, fontSize: 14 }}
+              onClick={() => onOpenAddExercise(activePlan.day)}
+            >
+              <Plus size={16} />
+              Add Exercise
+            </button>
           </div>
         ) : (
           activePlan.exercises.map((exercise) => (

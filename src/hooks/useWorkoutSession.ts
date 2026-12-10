@@ -20,6 +20,7 @@ import { getCurrentWeekKey, getTotalSetsInRoutine, toLocalDateKey } from '../uti
 import {
   enqueuePendingMutation,
 } from '../services/offlineSync';
+import { syncSessionToChallenges } from '../services/socialService';
 import {
   completeSetLogApi,
   finishWorkoutSessionApi,
@@ -372,12 +373,15 @@ export function useWorkoutSession({
         if (sessionToFinish.dbSessionId) {
           const dbSessionId = sessionToFinish.dbSessionId;
           void syncOrQueue(
-            () =>
-              finishWorkoutSessionApi({
+            async () => {
+              const row = await finishWorkoutSessionApi({
                 sessionId: dbSessionId,
                 durationSeconds: totalWorkoutSeconds,
                 totalRestSeconds: sessionToFinish.totalRestSeconds,
-              }),
+              });
+              await syncSessionToChallenges(dbSessionId).catch(() => 0);
+              return row;
+            },
             'finish_session',
             `finish-${dbSessionId}`,
             {

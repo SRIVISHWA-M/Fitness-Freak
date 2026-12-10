@@ -40,7 +40,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
       </header>
 
       {/* Monday-to-Sunday Progress Overview */}
-      <section className="card">
+      <section className="card" data-tour="progress-section">
         <div
           style={{
             display: 'flex',

@@ -4,59 +4,70 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import * as alerts from '../utils/alerts';
 
-describe('FitTrack Day-Wise Weekly Workout App', () => {
+function addExerciseToDay(dayButtonName: string, dayLabel: string, exerciseName: string) {
+  fireEvent.click(screen.getByRole('button', { name: dayButtonName }));
+  const addButtons = screen.getAllByRole('button', { name: /Add Exercise/i });
+  fireEvent.click(addButtons[0]);
+  fireEvent.change(screen.getByLabelText('Exercise Name'), {
+    target: { value: exerciseName },
+  });
+  fireEvent.click(screen.getByRole('button', { name: `Add to ${dayLabel}` }));
+}
+
+describe('FITNESSFREAK Day-Wise Weekly Workout App', () => {
   beforeEach(() => {
     window.localStorage.clear();
     vi.useRealTimers();
   });
 
-  it('renders 7 selectable day cards (Monday–Sunday) with categories and statuses', () => {
+  it('renders 7 selectable day cards (Monday–Sunday) and clean empty state initially', () => {
     render(<App />);
 
     expect(screen.getByText('Weekly Progress (Mon–Sun)')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Monday – Chest + Triceps' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Tuesday – Back + Biceps' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Wednesday – Legs + Glutes' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Thursday – Shoulders + Abs' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Friday – Full Body' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Saturday – Core + Cardio' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Monday – Workout' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Tuesday – Workout' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Wednesday – Workout' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Thursday – Workout' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Friday – Workout' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Saturday – Workout' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sunday – Rest & Recovery' })).toBeInTheDocument();
+
+    expect(screen.getByText('No Exercises Yet')).toBeInTheDocument();
+    expect(
+      screen.getByText('Start building your exercise library by adding your first exercise.')
+    ).toBeInTheDocument();
   });
 
   it('displays only the selected day exercises when switching days', () => {
     render(<App />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Monday – Chest + Triceps' }));
+    addExerciseToDay('Monday – Workout', 'Monday', 'Incline Push-ups');
+    addExerciseToDay('Wednesday – Workout', 'Wednesday', 'Slow Squats');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Monday – Workout' }));
     expect(screen.getByText('Incline Push-ups')).toBeInTheDocument();
-    expect(screen.getByText('Dumbbell Chest Press')).toBeInTheDocument();
     expect(screen.queryByText('Slow Squats')).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Wednesday – Legs + Glutes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Wednesday – Workout' }));
     expect(screen.getByText('Slow Squats')).toBeInTheDocument();
-    expect(screen.getByText('Wall Sit')).toBeInTheDocument();
     expect(screen.queryByText('Incline Push-ups')).not.toBeInTheDocument();
   });
 
   it('allows editing and adding exercises for a specific day independently', () => {
     render(<App />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Monday – Chest + Triceps' }));
+    addExerciseToDay('Monday – Workout', 'Monday', 'Incline Push-ups');
     fireEvent.click(screen.getByRole('button', { name: 'Edit Incline Push-ups' }));
     fireEvent.click(screen.getByRole('button', { name: 'Increase Sets' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
 
-    expect(screen.getByText(/4 sets × 15 Reps/i)).toBeInTheDocument();
+    expect(screen.getByText(/4 sets × 12 Reps/i)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /Add Exercise/i }));
-    fireEvent.change(screen.getByLabelText('Exercise Name'), {
-      target: { value: 'Cable Flyes' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Add to Monday' }));
-
+    addExerciseToDay('Monday – Workout', 'Monday', 'Cable Flyes');
     expect(screen.getByText('Cable Flyes')).toBeInTheDocument();
 
     // Switching to Tuesday should not include Monday's added exercise
-    fireEvent.click(screen.getByRole('button', { name: 'Tuesday – Back + Biceps' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tuesday – Workout' }));
     expect(screen.queryByText('Cable Flyes')).not.toBeInTheDocument();
   });
 
@@ -66,6 +77,9 @@ describe('FitTrack Day-Wise Weekly Workout App', () => {
 
     render(<App />);
 
+    addExerciseToDay('Monday – Workout', 'Monday', 'Incline Push-ups');
+    addExerciseToDay('Wednesday – Workout', 'Wednesday', 'Slow Squats');
+
     // Start Monday's workout and complete 1 set
     fireEvent.click(screen.getByRole('button', { name: 'Start Monday workout' }));
     expect(screen.getByText('Incline Push-ups')).toBeInTheDocument();
@@ -73,11 +87,11 @@ describe('FitTrack Day-Wise Weekly Workout App', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /COMPLETE SET/i }));
     expect(screen.getByText('Rest Timer')).toBeInTheDocument();
-    expect(screen.getByText('00:45')).toBeInTheDocument();
+    expect(screen.getByText('01:00')).toBeInTheDocument();
 
     // Advance timer until rest completes
     act(() => {
-      vi.advanceTimersByTime(46000);
+      vi.advanceTimersByTime(61000);
     });
     expect(screen.getByText('Rest Complete')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /START SET 2/i }));
@@ -96,11 +110,13 @@ describe('FitTrack Day-Wise Weekly Workout App', () => {
   it('marks completed day in weekly overview and preserves history when plan is edited', () => {
     render(<App />);
 
-    // Complete Saturday (9 sets total: 3 exercises × 3 sets)
+    addExerciseToDay('Saturday – Workout', 'Saturday', 'Bicycle Crunches');
+
+    // Complete Saturday (3 sets total)
     fireEvent.click(screen.getByRole('button', { name: 'Start Saturday workout' }));
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < 3; i++) {
       fireEvent.click(screen.getByRole('button', { name: /COMPLETE SET/i }));
-      if (i < 8) {
+      if (i < 2) {
         fireEvent.click(screen.getByRole('button', { name: /Skip Rest/i }));
       }
     }
@@ -109,7 +125,7 @@ describe('FitTrack Day-Wise Weekly Workout App', () => {
     fireEvent.click(screen.getByRole('button', { name: /Back to Home/i }));
 
     // Saturday is marked Completed
-    const satCard = screen.getByRole('button', { name: 'Saturday – Core + Cardio' });
+    const satCard = screen.getByRole('button', { name: 'Saturday – Workout' });
     expect(satCard).toHaveTextContent('Completed');
 
     // Edit Saturday's category in Workouts tab
@@ -120,9 +136,9 @@ describe('FitTrack Day-Wise Weekly Workout App', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
-    // Historical record in Progress still preserves original 'Saturday – Core + Cardio'
+    // Historical record in Progress still preserves original 'Saturday – Workout'
     fireEvent.click(screen.getByRole('button', { name: /Progress/i }));
-    expect(screen.getByText('Saturday – Core + Cardio')).toBeInTheDocument();
+    expect(screen.getByText('Saturday – Workout')).toBeInTheDocument();
   });
 
   it('fires 10s warning beep once and 0s completion notification once without duplicates', () => {
@@ -140,12 +156,13 @@ describe('FitTrack Day-Wise Weekly Workout App', () => {
     const stopAlarmSpy = vi.spyOn(alerts, 'stopContinuousAlarm');
 
     render(<App />);
+    addExerciseToDay('Monday – Workout', 'Monday', 'Incline Push-ups');
     fireEvent.click(screen.getByRole('button', { name: 'Start Monday workout' }));
     fireEvent.click(screen.getByRole('button', { name: /COMPLETE SET/i }));
 
-    // 45s rest: advance 30s -> 15s left (no warning yet)
+    // 60s rest: advance 45s -> 15s left (no warning yet)
     act(() => {
-      vi.advanceTimersByTime(30000);
+      vi.advanceTimersByTime(45000);
     });
     expect(warnSpy).not.toHaveBeenCalled();
 

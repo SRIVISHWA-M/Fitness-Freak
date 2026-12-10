@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AddExerciseModal } from './components/AddExerciseModal';
 import { BottomNav } from './components/BottomNav';
 import { EditExerciseModal } from './components/EditExerciseModal';
+import { OnboardingTutorialModal } from './components/OnboardingTutorialModal';
 import { DEFAULT_PREFERENCES, DEFAULT_WEEKLY_PLAN } from './data/defaultWorkouts';
 import { useAuth } from './hooks/useAuth';
 import { useWorkoutSession } from './hooks/useWorkoutSession';
@@ -12,6 +13,17 @@ import {
   saveOfflineSnapshot,
   syncPendingMutations,
 } from './services/offlineSync';
+import {
+  fetchOnboardingStatus,
+  saveOnboardingStatus,
+} from './services/onboardingService';
+import {
+  fetchChallenges,
+  fetchFriendships,
+  fetchMyPublicProfile,
+  FriendshipsBundle,
+} from './services/socialService';
+import { ChallengeRecord } from './types/social';
 import { createOfflineSyncProcessor } from './services/offlineSyncProcessor';
 import {
   fetchInProgressSessions,
@@ -55,6 +67,7 @@ import { AuthView } from './views/AuthView';
 import { HomeView } from './views/HomeView';
 import { ProfileView } from './views/ProfileView';
 import { ProgressView } from './views/ProgressView';
+import { SocialView } from './views/SocialView';
 import { WorkoutMonitorView } from './views/WorkoutMonitorView';
 import { WorkoutsView } from './views/WorkoutsView';
 import { WorkoutSummaryView } from './views/WorkoutSummaryView';
@@ -77,13 +90,26 @@ export const App: React.FC = () => {
   );
   const [history, setHistory] = useState<WorkoutHistoryEntry[]>(() => loadHistory());
   const [preferences, setPreferences] = useState<UserPreferences>(() => loadPreferences());
-  const [activeTab, setActiveTab] = useState<NavTab>('home');
+  const [initialFriendQuery] = useState<string>(() => {
+    if (typeof window === 'undefined') return '';
+    return new URLSearchParams(window.location.search).get('addFriend')?.trim().toUpperCase() ?? '';
+  });
+  const [activeTab, setActiveTab] = useState<NavTab>(() => (initialFriendQuery ? 'social' : 'home'));
   const [editingTarget, setEditingTarget] = useState<{
     day: DayOfWeek;
     exercise: Exercise;
   } | null>(null);
   const [addingForDay, setAddingForDay] = useState<DayOfWeek | null>(null);
   const [summaryEntry, setSummaryEntry] = useState<WorkoutHistoryEntry | null>(null);
+  const [showOnboarding, setShowOnboarding] = useState<boolean>(false);
+  const [isReplayingTutorial, setIsReplayingTutorial] = useState<boolean>(false);
+  const [myFriendId, setMyFriendId] = useState<string | null>(null);
+  const [friendships, setFriendships] = useState<FriendshipsBundle>({
+    accepted: [],
+    incoming: [],
+    outgoing: [],
+  });
+  const [challenges, setChallenges] = useState<ChallengeRecord[]>([]);
   const prefsSyncTimerRef = useRef<number | null>(null);
   const pendingPrefsRef = useRef<{ userId: string; prefs: UserPreferences } | null>(null);
 
@@ -154,12 +180,38 @@ export const App: React.FC = () => {
     setDataLoading(true);
     setDataError(null);
     try {
-      const [planRes, prefsRow, historyRes, activeDbSessions] = await Promise.all([
+      const [
+        planRes,
+        prefsRow,
+        historyRes,
+        activeDbSessions,
+        onboardingStatus,
+        myProf,
+        friendsBundle,
+        challengesList,
+      ] = await Promise.all([
         fetchActiveWeeklyPlan(),
         fetchUserPreferences(),
         fetchWorkoutHistoryEntries(1, 50),
         fetchInProgressSessions(),
+        fetchOnboardingStatus(currentUserId),
+        fetchMyPublicProfile(currentUserId).catch(() => null),
+        fetchFriendships(currentUserId).catch(() => ({
+          accepted: [],
+          incoming: [],
+          outgoing: [],
+        })),
+        fetchChallenges(currentUserId).catch(() => []),
       ]);
+
+      setMyFriendId(myProf?.friendId ?? null);
+      setFriendships(friendsBundle);
+      setChallenges(challengesList);
+
+      if (!onboardingStatus.completed && !onboardingStatus.skipped) {
+        setIsReplayingTutorial(false);
+        setShowOnboarding(true);
+      }
 
       let hydratedPlan: DayWorkoutPlan[] | null = null;
       if (planRes.days.length > 0) {
@@ -192,6 +244,20 @@ export const App: React.FC = () => {
     }
   }, [currentUserId, setSessionsByDay]);
 
+  const refreshSocial = useCallback(async () => {
+    if (!currentUserId) return;
+    const [friendsBundle, challengesList] = await Promise.all([
+      fetchFriendships(currentUserId).catch(() => ({
+        accepted: [],
+        incoming: [],
+        outgoing: [],
+      })),
+      fetchChallenges(currentUserId).catch(() => []),
+    ]);
+    setFriendships(friendsBundle);
+    setChallenges(challengesList);
+  }, [currentUserId]);
+
   useEffect(() => {
     setStorageScope(currentUserId);
     setWeeklyPlan(loadWeeklyPlan());
@@ -201,6 +267,11 @@ export const App: React.FC = () => {
     reloadSessionsFromStorage();
     setSummaryEntry(null);
     setDataError(null);
+    setShowOnboarding(false);
+    setIsReplayingTutorial(false);
+    setMyFriendId(null);
+    setFriendships({ accepted: [], incoming: [], outgoing: [] });
+    setChallenges([]);
 
     if (currentUserId && (typeof navigator === 'undefined' || navigator.onLine)) {
       void hydrateFromSupabase();
@@ -498,6 +569,37 @@ export const App: React.FC = () => {
     }, 400);
   };
 
+  const handleCompleteOnboarding = () => {
+    const wasReplay = isReplayingTutorial;
+    setShowOnboarding(false);
+    setIsReplayingTutorial(false);
+    setActiveTab('home');
+    if (!wasReplay && authSession?.user?.id) {
+      void saveOnboardingStatus(authSession.user.id, {
+        completed: true,
+        skipped: false,
+      }).catch(() => {});
+    }
+  };
+
+  const handleSkipOnboarding = () => {
+    const wasReplay = isReplayingTutorial;
+    setShowOnboarding(false);
+    setIsReplayingTutorial(false);
+    setActiveTab('home');
+    if (!wasReplay && authSession?.user?.id) {
+      void saveOnboardingStatus(authSession.user.id, {
+        completed: false,
+        skipped: true,
+      }).catch(() => {});
+    }
+  };
+
+  const handleReplayTutorial = () => {
+    setIsReplayingTutorial(true);
+    setShowOnboarding(true);
+  };
+
   const handleSignOut = async (): Promise<{ error: string | null }> => {
     if (!isSupabaseConfigured) {
       return {
@@ -510,6 +612,8 @@ export const App: React.FC = () => {
     if (res.error) {
       return res;
     }
+    setShowOnboarding(false);
+    setIsReplayingTutorial(false);
     resetAllData();
     resetAllSessions();
     setStorageScope(null);
@@ -665,6 +769,19 @@ export const App: React.FC = () => {
           />
         )}
 
+        {activeTab === 'social' && (
+          <SocialView
+            currentUserId={currentUserId}
+            myFriendId={myFriendId}
+            initialFriendQuery={initialFriendQuery}
+            acceptedFriends={friendships.accepted}
+            incomingRequests={friendships.incoming}
+            outgoingRequests={friendships.outgoing}
+            challenges={challenges}
+            onRefreshSocial={refreshSocial}
+          />
+        )}
+
         {activeTab === 'progress' && (
           <ProgressView
             weeklyPlan={weeklyPlan}
@@ -680,8 +797,12 @@ export const App: React.FC = () => {
             totalWorkouts={history.length}
             streak={streak}
             userEmail={authSession?.user?.email ?? null}
+            friendId={myFriendId}
+            friendsCount={friendships.accepted.length}
             pendingSyncCount={pendingSyncCount}
             onSignOut={handleSignOut}
+            onReplayTutorial={handleReplayTutorial}
+            onOpenFriends={() => setActiveTab('social')}
             onUpdatePreferences={handleUpdatePreferences}
             onResetAllData={handleResetAll}
           />
@@ -704,6 +825,14 @@ export const App: React.FC = () => {
           dayLabel={addingPlan.dayLabel}
           onAdd={handleAddExercise}
           onClose={() => setAddingForDay(null)}
+        />
+      )}
+
+      {showOnboarding && (
+        <OnboardingTutorialModal
+          onComplete={handleCompleteOnboarding}
+          onSkip={handleSkipOnboarding}
+          onSelectTab={setActiveTab}
         />
       )}
     </div>

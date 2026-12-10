@@ -16,6 +16,7 @@ export interface Database {
           id: string;
           full_name: string | null;
           avatar_url: string | null;
+          friend_id: string;
           created_at: string;
           updated_at: string;
         };
@@ -23,6 +24,7 @@ export interface Database {
           id: string;
           full_name?: string | null;
           avatar_url?: string | null;
+          friend_id?: string;
           created_at?: string;
           updated_at?: string;
         };
@@ -334,6 +336,162 @@ export interface Database {
         };
         Relationships: [];
       };
+      user_onboarding: {
+        Row: {
+          id: string;
+          user_id: string;
+          completed: boolean;
+          skipped: boolean;
+          completed_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string;
+          completed?: boolean;
+          skipped?: boolean;
+          completed_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          completed?: boolean;
+          skipped?: boolean;
+          completed_at?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      friendships: {
+        Row: {
+          id: string;
+          requester_id: string;
+          addressee_id: string;
+          status: 'pending' | 'accepted' | 'rejected';
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          requester_id?: string;
+          addressee_id: string;
+          status?: 'pending' | 'accepted' | 'rejected';
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          status?: 'pending' | 'accepted' | 'rejected';
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      challenges: {
+        Row: {
+          id: string;
+          creator_id: string;
+          title: string;
+          description: string | null;
+          challenge_type:
+            | 'pushups'
+            | 'squats'
+            | 'plank'
+            | 'consistency'
+            | 'custom_exercise'
+            | 'custom_duration';
+          custom_exercise_name: string | null;
+          target_value: number;
+          start_date: string;
+          end_date: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          creator_id?: string;
+          title: string;
+          description?: string | null;
+          challenge_type:
+            | 'pushups'
+            | 'squats'
+            | 'plank'
+            | 'consistency'
+            | 'custom_exercise'
+            | 'custom_duration';
+          custom_exercise_name?: string | null;
+          target_value: number;
+          start_date: string;
+          end_date: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          title?: string;
+          description?: string | null;
+          target_value?: number;
+          end_date?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      challenge_participants: {
+        Row: {
+          id: string;
+          challenge_id: string;
+          user_id: string;
+          invited_by: string | null;
+          status: 'invited' | 'accepted' | 'rejected';
+          current_progress: number;
+          is_completed: boolean;
+          completed_at: string | null;
+          joined_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          challenge_id: string;
+          user_id: string;
+          invited_by?: string | null;
+          status?: 'invited' | 'accepted' | 'rejected';
+          current_progress?: number;
+          is_completed?: boolean;
+          completed_at?: string | null;
+          joined_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          status?: 'invited' | 'accepted' | 'rejected';
+          joined_at?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      challenge_progress: {
+        Row: {
+          id: string;
+          challenge_id: string;
+          participant_id: string;
+          user_id: string;
+          workout_session_id: string;
+          delta_value: number;
+          recorded_at: string;
+        };
+        Insert: {
+          id?: string;
+          challenge_id: string;
+          participant_id: string;
+          user_id?: string;
+          workout_session_id: string;
+          delta_value: number;
+          recorded_at?: string;
+        };
+        Update: {
+          delta_value?: number;
+        };
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     Enums: Record<string, never>;
@@ -352,6 +510,28 @@ export interface Database {
           p_rest_ends_at?: string | null;
         };
         Returns: Database['public']['Tables']['set_logs']['Row'];
+      };
+      search_user_by_friend_id: {
+        Args: { p_friend_id: string };
+        Returns: {
+          id: string;
+          full_name: string | null;
+          avatar_url: string | null;
+          friend_id: string;
+        }[];
+      };
+      get_social_profiles: {
+        Args: { p_user_ids: string[] };
+        Returns: {
+          id: string;
+          full_name: string | null;
+          avatar_url: string | null;
+          friend_id: string;
+        }[];
+      };
+      record_challenge_progress_from_session: {
+        Args: { p_session_id: string };
+        Returns: number;
       };
     };
   };

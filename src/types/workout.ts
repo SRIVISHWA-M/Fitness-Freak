@@ -121,4 +121,4 @@ export interface UserPreferences {
   weeklyGoal: number;
 }
 
-export type NavTab = 'home' | 'workouts' | 'progress' | 'profile';
+export type NavTab = 'home' | 'workouts' | 'social' | 'progress' | 'profile';

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Check, Coffee, Flame, Play, Plus, RotateCcw } from 'lucide-react';
+import { Check, Coffee, Dumbbell, Flame, Play, Plus, RotateCcw } from 'lucide-react';
 import { ExerciseCard } from '../components/ExerciseCard';
 import {
   DayOfWeek,
@@ -83,7 +83,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
       </header>
 
       {/* Monday–Sunday Weekly Progress Overview */}
-      <section className="card-elevated" aria-label="Weekly Progress Overview">
+      <section
+        className="card-elevated"
+        aria-label="Weekly Progress Overview"
+        data-tour="dashboard-overview"
+      >
         <div
           style={{
             display: 'flex',
@@ -196,7 +200,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
       </section>
 
       {/* 7 Selectable Day Cards */}
-      <section aria-label="Weekly Day Cards">
+      <section aria-label="Weekly Day Cards" data-tour="weekly-plan">
         <div
           style={{
             display: 'flex',
@@ -347,7 +351,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
       </section>
 
       {/* Selected Day Exercises Panel */}
-      <section aria-label={`${selectedPlan.dayLabel} Exercises`}>
+      <section aria-label={`${selectedPlan.dayLabel} Exercises`} data-tour="exercise-library">
         <div
           style={{
             display: 'flex',
@@ -368,6 +372,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
           <button
             type="button"
             className="btn-secondary"
+            data-tour="create-workout"
             style={{ minHeight: 38, padding: '0 12px', fontSize: 13 }}
             onClick={() => onOpenAddExercise(selectedPlan.day)}
           >
@@ -388,11 +393,24 @@ export const HomeView: React.FC<HomeViewProps> = ({
               gap: 10,
             }}
           >
-            <Coffee size={28} color="#71717a" />
-            <div style={{ fontSize: 16, fontWeight: 700 }}>Rest &amp; Recovery Day</div>
-            <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
-              Take time to recover, stretch, or add an optional exercise above.
+            {selectedPlan.isRestDay ? (
+              <Coffee size={28} color="#71717a" />
+            ) : (
+              <Dumbbell size={28} color="#22c55e" />
+            )}
+            <div style={{ fontSize: 16, fontWeight: 700 }}>No Exercises Yet</div>
+            <div style={{ fontSize: 13, color: 'var(--text-secondary)', maxWidth: 280 }}>
+              Start building your exercise library by adding your first exercise.
             </div>
+            <button
+              type="button"
+              className="btn-primary"
+              style={{ marginTop: 6, maxWidth: 220, minHeight: 44, fontSize: 14 }}
+              onClick={() => onOpenAddExercise(selectedPlan.day)}
+            >
+              <Plus size={16} />
+              Add Exercise
+            </button>
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>

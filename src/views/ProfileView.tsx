@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Bell, LogOut, Minus, Plus, Smartphone, Trash2, Volume2, VolumeX } from 'lucide-react';
+import { Bell, Check, Copy, LogOut, Minus, Plus, Share2, Smartphone, Sparkles, Trash2, UserPlus, Users, Volume2, VolumeX } from 'lucide-react';
 import { NotificationSoundType, UserPreferences } from '../types/workout';
 import {
   activateAudio,
@@ -14,8 +14,12 @@ interface ProfileViewProps {
   totalWorkouts: number;
   streak: number;
   userEmail?: string | null;
+  friendId?: string | null;
+  friendsCount?: number;
   pendingSyncCount?: number;
   onSignOut?: () => Promise<{ error: string | null }>;
+  onReplayTutorial?: () => void;
+  onOpenFriends?: () => void;
   onUpdatePreferences: (next: UserPreferences) => void;
   onResetAllData: () => void;
 }
@@ -25,8 +29,12 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   totalWorkouts,
   streak,
   userEmail,
+  friendId,
+  friendsCount = 0,
   pendingSyncCount = 0,
   onSignOut,
+  onReplayTutorial,
+  onOpenFriends,
   onUpdatePreferences,
   onResetAllData,
 }) => {
@@ -35,6 +43,48 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState<string | null>(null);
   const [testFeedback, setTestFeedback] = useState<string | null>(null);
+  const [copiedFriendId, setCopiedFriendId] = useState(false);
+
+  const handleCopyFriendId = async () => {
+    if (!friendId) return;
+    try {
+      await navigator.clipboard?.writeText(friendId);
+      setCopiedFriendId(true);
+      window.setTimeout(() => setCopiedFriendId(false), 2000);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
+  const handleShareFriendId = async () => {
+    if (!friendId) return;
+    const shareUrl =
+      typeof window !== 'undefined'
+        ? `${window.location.origin}/?addFriend=${encodeURIComponent(friendId)}`
+        : '';
+    const shareText = shareUrl
+      ? `Add me on FITNESSFREAK! My Friend ID is ${friendId}: ${shareUrl}`
+      : `Add me on FITNESSFREAK! My Friend ID is ${friendId}`;
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: 'FITNESSFREAK Profile',
+          text: shareText,
+          ...(shareUrl ? { url: shareUrl } : {}),
+        });
+        return;
+      } catch {
+        // fallback to copy
+      }
+    }
+    try {
+      await navigator.clipboard?.writeText(shareText);
+      setCopiedFriendId(true);
+      window.setTimeout(() => setCopiedFriendId(false), 2000);
+    } catch {
+      await handleCopyFriendId();
+    }
+  };
 
   const handleConfirmSignOut = async () => {
     if (!onSignOut || signingOut) return;
@@ -133,6 +183,84 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           }}
         >
           FF
+        </div>
+      </section>
+
+      {/* Friend ID & Share Profile Card */}
+      <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+          <div>
+            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+              Your Friend ID
+            </div>
+            <div
+              className="tabular-nums"
+              style={{
+                fontSize: friendId ? 20 : 14,
+                fontWeight: 800,
+                color: friendId ? 'var(--accent)' : 'var(--text-secondary)',
+                marginTop: 2,
+              }}
+            >
+              {friendId ?? 'Not generated yet'}
+            </div>
+            {!friendId && (
+              <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>
+                Apply migration 0007 in Supabase SQL Editor and refresh to activate your Friend ID.
+              </div>
+            )}
+          </div>
+          <div
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              padding: '6px 12px',
+              borderRadius: 999,
+              background: 'var(--bg-elevated)',
+              border: '1px solid var(--border-subtle)',
+              fontSize: 12,
+              fontWeight: 700,
+              flexShrink: 0,
+            }}
+          >
+            <Users size={14} color="#22c55e" />
+            <span>{friendsCount} {friendsCount === 1 ? 'Friend' : 'Friends'}</span>
+          </div>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: onOpenFriends ? '1fr 1fr 1fr' : '1fr 1fr', gap: 8 }}>
+          <button
+            type="button"
+            className="btn-secondary"
+            style={{ minHeight: 42, fontSize: 13, padding: '0 10px' }}
+            disabled={!friendId}
+            onClick={() => void handleCopyFriendId()}
+          >
+            {copiedFriendId ? <Check size={15} color="#22c55e" /> : <Copy size={15} />}
+            {copiedFriendId ? 'Copied' : 'Copy ID'}
+          </button>
+          <button
+            type="button"
+            className="btn-secondary"
+            style={{ minHeight: 42, fontSize: 13, padding: '0 10px' }}
+            disabled={!friendId}
+            onClick={() => void handleShareFriendId()}
+          >
+            <Share2 size={15} />
+            Share Profile
+          </button>
+          {onOpenFriends && (
+            <button
+              type="button"
+              className="btn-primary"
+              style={{ minHeight: 42, fontSize: 13, padding: '0 10px', boxShadow: 'none' }}
+              onClick={onOpenFriends}
+            >
+              <UserPlus size={15} />
+              Add Friends
+            </button>
+          )}
         </div>
       </section>
 
@@ -454,6 +582,21 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           <strong style={{ color: 'var(--text-primary)' }}>{preferences.defaultRestIsometric}s</strong>
         </div>
       </section>
+
+      {/* Onboarding Replay */}
+      {onReplayTutorial && (
+        <section className="card">
+          <button
+            type="button"
+            className="btn-secondary"
+            style={{ width: '100%', minHeight: 48, fontSize: 14 }}
+            onClick={onReplayTutorial}
+          >
+            <Sparkles size={16} color="#22c55e" />
+            Replay Tutorial
+          </button>
+        </section>
+      )}
 
       {/* Reset Data */}
       <section className="card">

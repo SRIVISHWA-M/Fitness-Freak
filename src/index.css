@@ -197,7 +197,7 @@ button:disabled {
   -webkit-backdrop-filter: blur(18px);
   border-top: 1px solid var(--border-subtle);
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   padding: 8px 8px calc(10px + env(safe-area-inset-bottom));
   z-index: 40;
 }
